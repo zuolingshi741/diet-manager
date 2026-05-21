@@ -225,27 +225,63 @@ body {
 .modal-title { font-size: 17px; font-weight: 600; margin-bottom: 16px; }
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 
-/* Week chart */
-.week-chart { display: flex; gap: 4px; align-items: flex-end; height: 100px; }
-.week-bar {
-  flex: 1;
-  background: #4CAF50;
-  border-radius: 4px 4px 0 0;
-  min-height: 4px;
-  position: relative;
+/* Progress bars */
+.progress-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+.progress-label { width: 40px; font-size: 12px; color: #888; text-align: right; flex-shrink: 0; }
+.progress-bar-wrap { flex: 1; background: #e8e8e8; border-radius: 6px; height: 20px; overflow: hidden; position: relative; }
+.progress-bar-fill { height: 100%; border-radius: 6px; transition: width 0.3s, background 0.3s; position: absolute; left: 0; top: 0; }
+.progress-val { width: 52px; font-size: 11px; font-weight: 600; flex-shrink: 0; text-align: left; }
+.progress-bar-fill.carbs-bar { background: linear-gradient(90deg, #42A5F5, #1E88E5); }
+.progress-bar-fill.fat-bar { background: linear-gradient(90deg, #EF5350, #E53935); }
+.progress-bar-fill.protein-bar { background: linear-gradient(90deg, #66BB6A, #43A047); }
+.progress-bar-fill.cal-bar { background: linear-gradient(90deg, #FFA726, #FB8C00); }
+.progress-bar-fill.over { background: #F44336 !important; }
+
+/* Donut chart */
+.donut-wrap { display: flex; align-items: center; gap: 16px; justify-content: center; padding: 8px 0; }
+.donut-svg { width: 120px; height: 120px; flex-shrink: 0; }
+.donut-legend { font-size: 12px; }
+.donut-legend-item { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.donut-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.donut-center-text { font-size: 20px; font-weight: 700; fill: #333; text-anchor: middle; }
+.donut-center-sub  { font-size: 10px; fill: #888; text-anchor: middle; }
+
+/* Alerts */
+.alert-item { padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.alert-warn { background: #FFF3E0; color: #E65100; }
+.alert-good { background: #E8F5E9; color: #2E7D32; }
+.alert-bad  { background: #FFEBEE; color: #C62828; }
+
+/* Weekly summary */
+.week-summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.week-summary-item { background: #f8f9fa; border-radius: 8px; padding: 10px; text-align: center; }
+.week-summary-item .val { font-size: 18px; font-weight: 700; }
+.week-summary-item .lbl { font-size: 10px; color: #888; }
+.week-summary-item .delta { font-size: 11px; font-weight: 600; }
+.delta-down { color: #2E7D32; }
+.delta-up   { color: #C62828; }
+
+/* Settings gear */
+.settings-gear {
+  position: fixed; top: 16px; right: 16px; z-index: 50;
+  width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.25);
+  border: none; color: #fff; font-size: 18px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
 }
-.week-bar .bar-label {
-  position: absolute;
-  bottom: -18px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 10px;
-  color: #888;
+
+/* Outlier tag */
+.outlier-tag {
+  display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 10px;
+  font-weight: 700; margin-left: 4px;
 }
+.outlier-high { background: #FFEBEE; color: #C62828; }
+.outlier-low  { background: #E3F2FD; color: #1565C0; }
+
 </style>
 </head>
 <body>
 <div class="app">
+  <button class="settings-gear" onclick="showTargetSettings()" title="设置目标">⚙</button>
   <div class="header">
     <div style="display:flex;align-items:center;justify-content:space-between;">
       <button class="btn btn-ghost" style="color:#fff;font-size:20px;padding:4px 8px;" onclick="changeDate(-1)">◀</button>
@@ -265,24 +301,59 @@ body {
 
   <!-- Today Tab -->
   <div id="tabToday">
-    <!-- Daily summary -->
-    <div class="summary">
-      <div class="summary-item calories">
-        <div class="value" id="sumCalories">0</div>
-        <div class="label">千卡</div>
+    <!-- Target progress -->
+    <div class="card">
+      <div class="card-title">📊 今日摄入进度</div>
+      <div class="progress-row">
+        <span class="progress-label">热量</span>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill cal-bar" id="barCal" style="width:0%"></div></div>
+        <span class="progress-val" id="txtCal">0 / -</span>
       </div>
-      <div class="summary-item carbs">
-        <div class="value" id="sumCarbs">0</div>
-        <div class="label">碳水 g</div>
+      <div class="progress-row">
+        <span class="progress-label">碳水</span>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill carbs-bar" id="barCarbs" style="width:0%"></div></div>
+        <span class="progress-val" id="txtCarbs">0 / -</span>
       </div>
-      <div class="summary-item fat">
-        <div class="value" id="sumFat">0</div>
-        <div class="label">脂肪 g</div>
+      <div class="progress-row">
+        <span class="progress-label">脂肪</span>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill fat-bar" id="barFat" style="width:0%"></div></div>
+        <span class="progress-val" id="txtFat">0 / -</span>
       </div>
-      <div class="summary-item protein">
-        <div class="value" id="sumProtein">0</div>
-        <div class="label">蛋白质 g</div>
+      <div class="progress-row">
+        <span class="progress-label">蛋白质</span>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill protein-bar" id="barProtein" style="width:0%"></div></div>
+        <span class="progress-val" id="txtProtein">0 / -</span>
       </div>
+    </div>
+
+    <!-- Donut + Alerts -->
+    <div class="card">
+      <div class="card-title">🥧 营养配比 & 提醒</div>
+      <div class="donut-wrap">
+        <svg class="donut-svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#e8e8e8" stroke-width="16"/>
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#ccc" stroke-width="16"
+            stroke-dasharray="0 314" stroke-dashoffset="0" transform="rotate(-90 60 60)" id="donutCarbs"/>
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#ccc" stroke-width="16"
+            stroke-dasharray="0 314" stroke-dashoffset="0" transform="rotate(-90 60 60)" id="donutFat"/>
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#ccc" stroke-width="16"
+            stroke-dasharray="0 314" stroke-dashoffset="0" transform="rotate(-90 60 60)" id="donutProtein"/>
+          <text x="60" y="56" class="donut-center-text" id="donutTotal">0</text>
+          <text x="60" y="72" class="donut-center-sub">kcal</text>
+        </svg>
+        <div class="donut-legend">
+          <div class="donut-legend-item"><span class="donut-dot" style="background:#42A5F5"></span> 碳水 <b id="donutCarbsPct">-</b></div>
+          <div class="donut-legend-item"><span class="donut-dot" style="background:#EF5350"></span> 脂肪 <b id="donutFatPct">-</b></div>
+          <div class="donut-legend-item"><span class="donut-dot" style="background:#66BB6A"></span> 蛋白质 <b id="donutProteinPct">-</b></div>
+        </div>
+      </div>
+      <div id="macroAlerts"></div>
+    </div>
+
+    <!-- Weekly summary -->
+    <div class="card">
+      <div class="card-title">📅 本周小结</div>
+      <div id="weeklySummary"></div>
     </div>
 
     <!-- Weight card -->
@@ -354,6 +425,68 @@ body {
     </div>
   </div>
 
+  <!-- Targets Modal -->
+  <div class="modal-overlay" id="targetModal" style="display:none" onclick="if(event.target===this)closeTargetModal()">
+    <div class="modal">
+      <div class="modal-title">🎯 设定每日目标</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>热量目标 (kcal)</label>
+          <input type="number" id="tgtCal" placeholder="如 2000" min="0" step="50">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>碳水目标 (g)</label>
+          <input type="number" id="tgtCarbs" placeholder="如 250" min="0" step="1">
+        </div>
+        <div class="form-group">
+          <label>脂肪目标 (g)</label>
+          <input type="number" id="tgtFat" placeholder="如 60" min="0" step="1">
+        </div>
+        <div class="form-group">
+          <label>蛋白质目标 (g)</label>
+          <input type="number" id="tgtProtein" placeholder="如 80" min="0" step="1">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>碳水供能比下限 (%)</label>
+          <input type="number" id="tgtCarbsMin" placeholder="50" min="0" max="100" step="1">
+        </div>
+        <div class="form-group">
+          <label>碳水供能比上限 (%)</label>
+          <input type="number" id="tgtCarbsMax" placeholder="65" min="0" max="100" step="1">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>脂肪供能比下限 (%)</label>
+          <input type="number" id="tgtFatMin" placeholder="20" min="0" max="100" step="1">
+        </div>
+        <div class="form-group">
+          <label>脂肪供能比上限 (%)</label>
+          <input type="number" id="tgtFatMax" placeholder="30" min="0" max="100" step="1">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>蛋白质供能比下限 (%)</label>
+          <input type="number" id="tgtProteinMin" placeholder="15" min="0" max="100" step="1">
+        </div>
+        <div class="form-group">
+          <label>蛋白质供能比上限 (%)</label>
+          <input type="number" id="tgtProteinMax" placeholder="20" min="0" max="100" step="1">
+        </div>
+      </div>
+      <p style="font-size:11px;color:#888;margin:4px 0;">供能比 = 该营养素提供热量 ÷ 总热量 × 100%</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="closeTargetModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveTargets()">保存</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Edit Modal -->
   <div class="modal-overlay" id="editModal" style="display:none" onclick="if(event.target===this)closeModal()">
     <div class="modal">
@@ -412,6 +545,52 @@ function getDateKey(date) {
   return date.toISOString().slice(0, 10);
 }
 
+// ── Targets storage ──
+const TGT_KEY = 'diet_targets';
+
+function getTargets() {
+  const raw = localStorage.getItem(TGT_KEY);
+  if (raw) return JSON.parse(raw);
+  return { cal: 2000, carbs: 250, fat: 65, protein: 80,
+    carbsMin: 50, carbsMax: 65, fatMin: 20, fatMax: 30, proteinMin: 15, proteinMax: 20 };
+}
+
+function saveTargets() {
+  const t = {};
+  t.cal = parseFloat(document.getElementById('tgtCal').value) || 0;
+  t.carbs = parseFloat(document.getElementById('tgtCarbs').value) || 0;
+  t.fat = parseFloat(document.getElementById('tgtFat').value) || 0;
+  t.protein = parseFloat(document.getElementById('tgtProtein').value) || 0;
+  t.carbsMin = parseFloat(document.getElementById('tgtCarbsMin').value) || 50;
+  t.carbsMax = parseFloat(document.getElementById('tgtCarbsMax').value) || 65;
+  t.fatMin = parseFloat(document.getElementById('tgtFatMin').value) || 20;
+  t.fatMax = parseFloat(document.getElementById('tgtFatMax').value) || 30;
+  t.proteinMin = parseFloat(document.getElementById('tgtProteinMin').value) || 15;
+  t.proteinMax = parseFloat(document.getElementById('tgtProteinMax').value) || 20;
+  localStorage.setItem(TGT_KEY, JSON.stringify(t));
+  closeTargetModal();
+  renderAll();
+}
+
+function showTargetSettings() {
+  const t = getTargets();
+  document.getElementById('tgtCal').value = t.cal || '';
+  document.getElementById('tgtCarbs').value = t.carbs || '';
+  document.getElementById('tgtFat').value = t.fat || '';
+  document.getElementById('tgtProtein').value = t.protein || '';
+  document.getElementById('tgtCarbsMin').value = t.carbsMin != null ? t.carbsMin : 50;
+  document.getElementById('tgtCarbsMax').value = t.carbsMax != null ? t.carbsMax : 65;
+  document.getElementById('tgtFatMin').value = t.fatMin != null ? t.fatMin : 20;
+  document.getElementById('tgtFatMax').value = t.fatMax != null ? t.fatMax : 30;
+  document.getElementById('tgtProteinMin').value = t.proteinMin != null ? t.proteinMin : 15;
+  document.getElementById('tgtProteinMax').value = t.proteinMax != null ? t.proteinMax : 20;
+  document.getElementById('targetModal').style.display = 'flex';
+}
+
+function closeTargetModal() {
+  document.getElementById('targetModal').style.display = 'none';
+}
+
 // ── State ──
 let currentDate = new Date();
 let editingDate = null;
@@ -439,16 +618,71 @@ function renderToday() {
   const data = getData();
   const day = data[key] || { foods: [] };
   const foods = day.foods || [];
+  const tgt = getTargets();
 
-  // Summary
   let totalC = 0, totalF = 0, totalP = 0;
   foods.forEach(f => { totalC += f.c||0; totalF += f.f||0; totalP += f.p||0; });
   const totalCal = calcCal(totalC, totalF, totalP);
 
-  document.getElementById('sumCalories').textContent = fmtNum(totalCal);
-  document.getElementById('sumCarbs').textContent = fmtNum(totalC);
-  document.getElementById('sumFat').textContent = fmtNum(totalF);
-  document.getElementById('sumProtein').textContent = fmtNum(totalP);
+  // Progress bars
+  function renderBar(elId, txtId, val, tgtVal, unit) {
+    const bar = document.getElementById(elId);
+    const txt = document.getElementById(txtId);
+    const pct = tgtVal > 0 ? Math.round(val / tgtVal * 100) : 0;
+    bar.style.width = Math.min(pct, 100) + '%';
+    bar.classList.toggle('over', pct > 100);
+    txt.textContent = fmtNum(val) + ' / ' + (tgtVal || '-') + ' ' + unit;
+  }
+  renderBar('barCal', 'txtCal', totalCal, tgt.cal, 'kcal');
+  renderBar('barCarbs', 'txtCarbs', totalC, tgt.carbs, 'g');
+  renderBar('barFat', 'txtFat', totalF, tgt.fat, 'g');
+  renderBar('barProtein', 'txtProtein', totalP, tgt.protein, 'g');
+
+  // Donut chart
+  const circ = Math.PI * 100; // circumference of r=50 circle
+  let offset = 0;
+  function setSlice(id, val, color) {
+    const slice = document.getElementById(id);
+    const len = totalCal > 0 ? (val / totalCal) * circ : 0;
+    slice.setAttribute('stroke-dasharray', `${len} ${circ - len}`);
+    slice.setAttribute('stroke-dashoffset', -offset);
+    slice.setAttribute('stroke', color);
+    offset += len;
+  }
+  const calC = totalC * 4, calF = totalF * 9, calP = totalP * 4;
+  setSlice('donutCarbs', calC, '#42A5F5');
+  setSlice('donutFat', calF, '#EF5350');
+  setSlice('donutProtein', calP, '#66BB6A');
+  document.getElementById('donutTotal').textContent = fmtNum(totalCal);
+  document.getElementById('donutCarbsPct').textContent = totalCal > 0 ? Math.round(calC/totalCal*100) + '%' : '-';
+  document.getElementById('donutFatPct').textContent = totalCal > 0 ? Math.round(calF/totalCal*100) + '%' : '-';
+  document.getElementById('donutProteinPct').textContent = totalCal > 0 ? Math.round(calP/totalCal*100) + '%' : '-';
+
+  // Macro alerts
+  const alerts = document.getElementById('macroAlerts');
+  let alertHtml = '';
+  if (totalCal > 0) {
+    const cpct = calC / totalCal * 100;
+    const fpct = calF / totalCal * 100;
+    const ppct = calP / totalCal * 100;
+
+    function checkRange(name, pct, min, max, label) {
+      if (pct < min) return `<div class="alert-item alert-warn">⚠️ ${label}（${name}）占比 ${Math.round(pct)}%，低于建议下限 ${min}%</div>`;
+      if (pct > max) return `<div class="alert-item alert-warn">⚠️ ${label}（${name}）占比 ${Math.round(pct)}%，超出建议上限 ${max}%</div>`;
+      return `<div class="alert-item alert-good">✅ ${name} 占比 ${Math.round(pct)}%，在建议范围 ${min}-${max}% 内</div>`;
+    }
+    alertHtml += checkRange('碳水', cpct, tgt.carbsMin, tgt.carbsMax, '碳水供能');
+    alertHtml += checkRange('脂肪', fpct, tgt.fatMin, tgt.fatMax, '脂肪供能');
+    alertHtml += checkRange('蛋白质', ppct, tgt.proteinMin, tgt.proteinMax, '蛋白质供能');
+
+    // Overall calorie warning
+    if (tgt.cal > 0 && totalCal > tgt.cal * 1.3) {
+      alertHtml = `<div class="alert-item alert-bad">🔴 今日热量摄入已超过目标 30%！</div>` + alertHtml;
+    }
+  } else {
+    alertHtml = '<div style="text-align:center;color:#aaa;font-size:13px;padding:8px;">记录饮食后显示营养分析</div>';
+  }
+  alerts.innerHTML = alertHtml;
 
   // Weight
   if (day.weight != null) {
@@ -463,23 +697,93 @@ function renderToday() {
   const list = document.getElementById('foodList');
   if (foods.length === 0) {
     list.innerHTML = '<div class="empty-state"><div class="icon">🍽</div>还没有记录饮食</div>';
-    return;
-  }
-  list.innerHTML = foods.map((f, i) => `
-    <div class="food-item">
-      <div class="food-info">
-        <div class="name">${escHtml(f.meal||'')} · ${escHtml(f.name||'食物')}</div>
-        <div class="macros">碳水 ${fmtNum(f.c||0)}g · 脂肪 ${fmtNum(f.f||0)}g · 蛋白质 ${fmtNum(f.p||0)}g</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span class="food-calories">${fmtNum(calcCal(f.c,f.f,f.p))} kcal</span>
-        <div class="food-actions">
-          <button class="btn btn-ghost btn-sm" onclick="openEdit('${key}',${i})">编辑</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteFood('${key}',${i})">删除</button>
+  } else {
+    list.innerHTML = foods.map((f, i) => `
+      <div class="food-item">
+        <div class="food-info">
+          <div class="name">${escHtml(f.meal||'')} · ${escHtml(f.name||'食物')}</div>
+          <div class="macros">碳水 ${fmtNum(f.c||0)}g · 脂肪 ${fmtNum(f.f||0)}g · 蛋白质 ${fmtNum(f.p||0)}g</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="food-calories">${fmtNum(calcCal(f.c,f.f,f.p))} kcal</span>
+          <div class="food-actions">
+            <button class="btn btn-ghost btn-sm" onclick="openEdit('${key}',${i})">编辑</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteFood('${key}',${i})">删除</button>
+          </div>
         </div>
       </div>
-    </div>
-  `).join('');
+    `).join('');
+  }
+
+  // Weekly summary
+  renderWeeklySummary();
+}
+
+function renderWeeklySummary() {
+  const data = getData();
+  const tgt = getTargets();
+  const today = new Date();
+  const startOfWeek = new Date(today);
+  startOfWeek.setDate(today.getDate() - today.getDay()); // Sunday
+  startOfWeek.setHours(0,0,0,0);
+
+  const weekKeys = [];
+  for (let d = new Date(startOfWeek); d <= today; d.setDate(d.getDate()+1)) {
+    weekKeys.push(getDateKey(d));
+  }
+
+  let wCal = 0, wP = 0, wDays = 0;
+  let firstWt = null, lastWt = null;
+  weekKeys.forEach(k => {
+    const day = data[k];
+    if (!day) return;
+    const foods = day.foods || [];
+    let c = 0, f = 0, p = 0;
+    foods.forEach(fd => { c += fd.c||0; f += fd.f||0; p += fd.p||0; });
+    if (c > 0 || f > 0 || p > 0) {
+      wCal += calcCal(c, f, p);
+      wP += p;
+      wDays++;
+    }
+    if (day.weight != null) {
+      if (firstWt == null) firstWt = day.weight;
+      lastWt = day.weight;
+    }
+  });
+
+  const avgCal = wDays > 0 ? Math.round(wCal / wDays) : 0;
+  const avgP = wDays > 0 ? Math.round(wP / wDays) : 0;
+  let wtDelta = '';
+  if (firstWt != null && lastWt != null) {
+    const diff = lastWt - firstWt;
+    if (diff !== 0) {
+      wtDelta = (diff < 0 ? '↓' : '↑') + Math.abs(fmtNum(diff)) + ' kg';
+    } else {
+      wtDelta = '持平';
+    }
+  }
+
+  document.getElementById('weeklySummary').innerHTML = `
+    <div class="week-summary-grid">
+      <div class="week-summary-item">
+        <div class="val">${avgCal || '-'}</div>
+        <div class="lbl">日均热量 (kcal)</div>
+        ${tgt.cal ? `<div class="delta" style="color:${avgCal > tgt.cal ? '#C62828' : '#2E7D32'}">目标 ${tgt.cal}</div>` : ''}
+      </div>
+      <div class="week-summary-item">
+        <div class="val">${avgP || '-'}</div>
+        <div class="lbl">日均蛋白 (g)</div>
+        ${tgt.protein ? `<div class="delta" style="color:${avgP < tgt.protein ? '#C62828' : '#2E7D32'}">目标 ${tgt.protein}</div>` : ''}
+      </div>
+      <div class="week-summary-item">
+        <div class="val">${wDays}</div>
+        <div class="lbl">记录天数</div>
+      </div>
+      <div class="week-summary-item">
+        <div class="val">${wtDelta || '无数据'}</div>
+        <div class="lbl">体重变化</div>
+      </div>
+    </div>`;
 }
 
 function renderHistory() {
@@ -500,6 +804,21 @@ function renderHistory() {
     return;
   }
 
+  // Calculate averages for outlier detection
+  let allCals = [];
+  days.forEach(key => {
+    const day = data[key];
+    const foods = day.foods || [];
+    let tc = 0, tf = 0, tp = 0;
+    foods.forEach(f => { tc += f.c||0; tf += f.f||0; tp += f.p||0; });
+    const cal = calcCal(tc, tf, tp);
+    if (cal > 0) allCals.push(cal);
+  });
+  const avgCal = allCals.length > 0 ? allCals.reduce((a,b) => a+b, 0) / allCals.length : 0;
+  const stdCal = allCals.length > 1 ? Math.sqrt(allCals.reduce((s, v) => s + (v-avgCal)**2, 0) / allCals.length) : 0;
+  const hiThreshold = avgCal + 2 * stdCal;
+  const loThreshold = Math.max(0, avgCal - 2 * stdCal);
+
   let rows = '';
   days.forEach(key => {
     const day = data[key];
@@ -508,9 +827,14 @@ function renderHistory() {
     foods.forEach(f => { tc += f.c||0; tf += f.f||0; tp += f.p||0; });
     const cal = calcCal(tc, tf, tp);
     const weight = day.weight != null ? `${day.weight} kg` : '-';
+    let outlierTag = '';
+    if (cal > 0 && allCals.length >= 3) {
+      if (cal > hiThreshold) outlierTag = '<span class="outlier-tag outlier-high">偏高</span>';
+      else if (cal < loThreshold && loThreshold > 50) outlierTag = '<span class="outlier-tag outlier-low">偏低</span>';
+    }
     rows += `
       <tr onclick="goToDate('${key}')">
-        <td>${formatDateKey(key)}</td>
+        <td>${formatDateKey(key)}${outlierTag}</td>
         <td class="weight-cell">${weight}</td>
         <td>${fmtNum(tc)}</td>
         <td>${fmtNum(tf)}</td>
@@ -519,7 +843,29 @@ function renderHistory() {
       </tr>`;
   });
 
+  // Monthly averages
+  const monthAvgCal = allCals.length > 0 ? Math.round(avgCal) : 0;
+  const totalProteinDays = days.reduce((sum, key) => {
+    const foods = data[key].foods || [];
+    return sum + foods.reduce((s, f) => s + (f.p||0), 0);
+  }, 0);
+  const monthAvgP = allCals.length > 0 ? Math.round(totalProteinDays / allCals.length) : 0;
+
   container.innerHTML = `
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <div style="flex:1;background:#FFF3E0;border-radius:8px;padding:10px;text-align:center;">
+        <div style="font-size:18px;font-weight:700;color:#E65100;">${monthAvgCal}</div>
+        <div style="font-size:10px;color:#888;">日均热量 (kcal)</div>
+      </div>
+      <div style="flex:1;background:#E8F5E9;border-radius:8px;padding:10px;text-align:center;">
+        <div style="font-size:18px;font-weight:700;color:#2E7D32;">${monthAvgP}</div>
+        <div style="font-size:10px;color:#888;">日均蛋白质 (g)</div>
+      </div>
+      <div style="flex:1;background:#E3F2FD;border-radius:8px;padding:10px;text-align:center;">
+        <div style="font-size:18px;font-weight:700;color:#1565C0;">${days.length}</div>
+        <div style="font-size:10px;color:#888;">记录天数</div>
+      </div>
+    </div>
     <table class="history-table">
       <thead><tr>
         <th>日期</th><th>体重</th><th>碳水</th><th>脂肪</th><th>蛋白质</th><th>千卡</th>
